@@ -868,6 +868,13 @@
         body: JSON.stringify(payload)
       }).catch(err => console.log("Gagal sync ke Google Sheets:", err));
     }
+
+    if ("serviceWorker" in navigator) {
+  window.addEventListener("load", () => {
+    navigator.serviceWorker.register("sw.js").catch(err => console.log("SW gagal:", err));
+  });
+}
+    
   </script>
 </body>
 </html>>
