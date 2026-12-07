@@ -28,6 +28,7 @@
   <link rel="manifest" href="manifest.json">
   <link rel="apple-touch-icon" href="icon-192.png">
 </head>
+  
 <body class="bg-gray-100 text-gray-800 font-sans pb-12">
 
   <!-- Navigation Bar -->
@@ -962,6 +963,12 @@
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(payload)
       }).catch(err => console.log("Gagal sync ke Google Sheets:", err));
+    }
+    
+    if ("serviceWorker" in navigator) {
+      window.addEventListener("load", () => {
+      navigator.serviceWorker.register("sw.js").catch(err => console.log("SW gagal:", err));
+      });
     }
   </script>
 </body>
