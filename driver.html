@@ -1,0 +1,869 @@
+<!DOCTYPE html>
+<html lang="ms">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>MyRide Student - Driver Console</title>
+
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+
+  <!-- FontAwesome Icons -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+
+  <!-- Firebase App & Services -->
+  <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-auth-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore-compat.js"></script>
+</head>
+<body class="bg-gray-900 text-gray-100 font-sans pb-12">
+
+  <!-- In-UI Toast Notification -->
+  <div id="toastNotification" class="hidden fixed top-20 left-1/2 transform -translate-x-1/2 z-[200] px-4 py-2 rounded-full shadow-2xl font-bold text-sm transition-all duration-300 text-center w-11/12 max-w-sm">
+    <span id="toastMsg"></span>
+  </div>
+
+  <!-- Driver Header Nav -->
+  <nav class="bg-gray-800 p-4 border-b border-gray-700 flex justify-between items-center sticky top-0 z-50">
+    <div class="flex items-center space-x-2">
+      <i class="fa-solid fa-taxi text-2xl text-amber-400"></i>
+      <h1 class="text-xl font-bold tracking-wide text-white">MyRide <span class="text-xs bg-amber-500 text-gray-900 px-2 py-0.5 rounded font-black">DRIVER</span></h1>
+    </div>
+
+    <!-- Online/Offline & Logout -->
+    <div class="flex items-center space-x-3">
+      <button id="loginBtn" onclick="googleLogin()" class="bg-amber-400 text-gray-900 font-bold px-3 py-1.5 rounded-lg text-xs hover:bg-amber-300">
+        <i class="fa-brands fa-google mr-1"></i> Log Masuk
+      </button>
+
+      <div id="statusToggleContainer" class="hidden flex items-center space-x-3">
+        <div class="flex items-center space-x-2 bg-gray-700 px-3 py-1.5 rounded-full border border-gray-600">
+          <span id="statusLabel" class="text-xs font-bold text-red-400">OFFLINE</span>
+          <label class="relative inline-flex items-center cursor-pointer">
+            <input type="checkbox" id="driverStatusToggle" onchange="toggleOnlineStatus()" class="sr-only peer">
+            <div class="w-9 h-5 bg-gray-600 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-emerald-500"></div>
+          </label>
+        </div>
+        <button onclick="googleLogout()" class="bg-rose-700 border border-rose-500 text-white px-3 py-1.5 rounded-lg text-xs hover:bg-rose-600">
+          <i class="fa-solid fa-right-from-bracket"></i>
+        </button>
+      </div>
+    </div>
+  </nav>
+
+  <!-- Main Driver Dashboard -->
+  <div class="max-w-2xl mx-auto p-4 space-y-4">
+
+    <!-- Driver Performance Stats -->
+    <div class="grid grid-cols-2 gap-3">
+      <div class="bg-gray-800 p-3 rounded-xl border border-gray-700 flex justify-between items-center">
+        <div>
+          <span class="text-[10px] text-gray-400 block uppercase font-bold">Acceptance Rate</span>
+          <span id="acceptanceRateTxt" class="text-xl font-black text-amber-400">100%</span>
+        </div>
+        <i class="fa-solid fa-chart-line text-2xl text-gray-600"></i>
+      </div>
+      <div class="bg-gray-800 p-3 rounded-xl border border-gray-700 flex justify-between items-center">
+        <div>
+          <span class="text-[10px] text-gray-400 block uppercase font-bold">Penilaian</span>
+          <span class="text-xl font-black text-amber-400"><i class="fa-solid fa-star text-amber-400 text-sm"></i> 5.0</span>
+        </div>
+        <i class="fa-solid fa-award text-2xl text-gray-600"></i>
+      </div>
+    </div>
+
+    <!-- Active Jobs Container (Tugasan Segera / Berlangsung) -->
+    <div id="activeJobsContainer" class="space-y-4">
+      <!-- Tugasan aktif segera akan dipaparkan di sini -->
+    </div>
+
+    <!-- Scheduled Jobs Container (Menunggu Masa Berjadual) -->
+    <div id="scheduledJobsContainer" class="hidden space-y-4 bg-gray-800/80 border border-amber-500/50 p-4 rounded-xl shadow-lg mt-4">
+      <!-- Tugasan berjadual yang dah accept tapi belum mula -->
+    </div>
+
+    <!-- Incoming Orders List Section -->
+    <div class="bg-gray-800 p-5 rounded-xl border border-gray-700 space-y-3">
+      <div class="flex justify-between items-center border-b border-gray-700 pb-2">
+        <h3 class="font-bold text-white text-sm"><i class="fa-solid fa-bell text-amber-400 mr-2"></i> Tempahan Masuk</h3>
+        <span id="orderCountBadge" class="bg-gray-700 text-xs px-2 py-0.5 rounded-full text-gray-300">0 Permintaan</span>
+      </div>
+
+      <div id="incomingOrdersList" class="space-y-3">
+        <div id="noOrdersMsg" class="text-center py-8 text-gray-500 text-xs">
+          Sila tukar status ke <strong class="text-emerald-400">ONLINE</strong>.
+        </div>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- Modal First Time Driver Registration -->
+  <div id="firstTimeDriverModal" class="hidden fixed inset-0 bg-black/80 z-[100] flex items-center justify-center p-4">
+    <div class="bg-gray-800 border border-gray-700 p-6 rounded-2xl shadow-2xl w-full max-w-sm space-y-4">
+      <h2 class="text-lg font-bold text-amber-400 text-center">Profil Pemandu (Kali Pertama)</h2>
+      <p class="text-[10px] text-gray-400 text-center mb-4">Sila daftarkan maklumat anda. Data ini akan dipaparkan kepada pelanggan.</p>
+      
+      <div>
+        <label class="text-xs font-bold text-gray-300 block mb-1">No. Telefon</label>
+        <input type="tel" id="regPhone" class="w-full p-2 border border-gray-600 rounded-lg bg-gray-700 text-white text-sm focus:border-amber-400 focus:outline-none" placeholder="Cth: 0123456789">
+      </div>
+      <div>
+        <label class="text-xs font-bold text-gray-300 block mb-1">Model Kenderaan</label>
+        <input type="text" id="regCarModel" class="w-full p-2 border border-gray-600 rounded-lg bg-gray-700 text-white text-sm focus:border-amber-400 focus:outline-none" placeholder="Cth: Perodua Myvi, Bezza...">
+      </div>
+      <div>
+        <label class="text-xs font-bold text-gray-300 block mb-1">Warna Kenderaan</label>
+        <input type="text" id="regCarColor" class="w-full p-2 border border-gray-600 rounded-lg bg-gray-700 text-white text-sm focus:border-amber-400 focus:outline-none" placeholder="Cth: Merah, Putih...">
+      </div>
+      <div>
+        <label class="text-xs font-bold text-gray-300 block mb-1">Nombor Plat</label>
+        <input type="text" id="regCarPlate" class="w-full p-2 border border-gray-600 rounded-lg bg-gray-700 text-white text-sm focus:border-amber-400 focus:outline-none uppercase" placeholder="Cth: VAA 1234">
+      </div>
+      <div>
+        <label class="text-xs font-bold text-gray-300 block mb-1">Kapasiti Penumpang Maksimum</label>
+        <input type="number" id="regMaxPassengers" min="1" class="w-full p-2 border border-gray-600 rounded-lg bg-gray-700 text-white text-sm focus:border-amber-400 focus:outline-none" placeholder="Cth: 4">
+      </div>
+      
+      <button onclick="saveDriverProfile()" class="w-full bg-amber-500 text-gray-900 font-bold py-2.5 rounded-lg hover:bg-amber-400 mt-2 shadow-lg">Simpan Profil</button>
+    </div>
+  </div>
+
+  <!-- Modal Accept Order & Price Negotiation -->
+  <div id="priceActionModal" class="hidden fixed inset-0 bg-black/80 z-[100] flex items-center justify-center p-4">
+    <div class="bg-gray-800 border border-amber-500 p-6 rounded-2xl w-full max-w-sm space-y-4">
+      <h3 class="text-white font-bold text-lg text-center">Terima Pesanan</h3>
+      <p class="text-center text-gray-300 text-sm">Harga Asal: <span id="modalOrigPrice" class="text-amber-400 font-black text-xl"></span></p>
+
+      <div class="space-y-2">
+        <label class="block text-xs font-bold text-gray-300">Ubah Harga (Tiada Sen)</label>
+        <select id="priceActionType" onchange="togglePriceActionFields()" class="w-full p-2.5 bg-gray-700 text-white rounded-lg border border-gray-600 font-bold text-sm">
+          <option value="maintain">Terima Pada Harga Asal</option>
+          <option value="decrease">Turunkan Harga (Beri Diskaun)</option>
+          <option value="increase">Naikkan Harga</option>
+        </select>
+      </div>
+
+      <div id="decreaseSection" class="hidden space-y-2">
+        <label class="block text-xs font-bold text-emerald-400">Nilai Turun / Tolak (RM)</label>
+        <input type="number" id="decreaseAmount" min="1" class="w-full p-2 bg-gray-700 text-white rounded-lg border border-gray-600" placeholder="Cth: 2">
+      </div>
+
+      <div id="increaseSection" class="hidden space-y-2">
+        <label class="block text-xs font-bold text-rose-400">Sebab Kenaikan</label>
+        <select id="increaseReason" class="w-full p-2 bg-gray-700 text-white rounded-lg border border-gray-600 text-sm">
+          <option value="Luar UKM">Harga asas luar UKM RM7</option>
+          <option value="Peak Hour">Waktu Peak Hour</option>
+        </select>
+        <label class="block text-xs font-bold text-rose-400 mt-2">Nilai Tambah (RM)</label>
+        <input type="number" id="increaseAmount" min="1" class="w-full p-2 bg-gray-700 text-white rounded-lg border border-gray-600" placeholder="Cth: 3">
+      </div>
+
+      <div class="flex space-x-3 pt-4">
+        <button onclick="closePriceModal()" class="w-1/2 bg-gray-600 text-white py-2.5 rounded-lg font-bold text-sm">Batal</button>
+        <button onclick="confirmAcceptOrder()" class="w-1/2 bg-emerald-500 text-gray-900 py-2.5 rounded-lg font-bold text-sm">Sahkan</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal Cancel Alert (Bila Customer Batal) -->
+  <div id="cancelAlertModal" class="hidden fixed inset-0 bg-black/80 z-[150] flex items-center justify-center p-4">
+    <div class="bg-gray-800 border-2 border-red-500 p-6 rounded-2xl text-center space-y-4 max-w-sm w-full">
+      <i class="fa-solid fa-circle-exclamation text-5xl text-red-500"></i>
+      <h3 class="text-white font-bold text-xl">Pesanan Dibatalkan!</h3>
+      <p class="text-gray-300 text-sm">Pelanggan telah membatalkan pesanan ini.</p>
+      <button onclick="acknowledgeCustomerCancel()" class="w-full bg-red-600 text-white font-bold py-3 rounded-lg hover:bg-red-500 transition">OK, Fahami</button>
+    </div>
+  </div>
+
+  <!-- Modal Report Fake Order -->
+  <div id="reportModal" class="hidden fixed inset-0 bg-black/80 z-[150] flex items-center justify-center p-4">
+    <div class="bg-gray-800 border-2 border-red-900 p-6 rounded-2xl w-full max-w-sm space-y-4">
+      <h3 class="text-white font-bold text-lg"><i class="fa-solid fa-shield-cat text-red-500 mr-2"></i>Lapor Fake Order</h3>
+      <textarea id="reportReason" rows="3" class="w-full p-2 bg-gray-700 text-white rounded-lg border border-gray-600 text-sm" placeholder="Nyatakan sebab (cth: Pelanggan tiada di lokasi...)"></textarea>
+      <div class="flex space-x-3 pt-2">
+        <button onclick="closeReportModal()" class="w-1/2 bg-gray-600 text-white py-2 rounded-lg font-bold text-sm">Tutup</button>
+        <button onclick="submitReportOrder()" class="w-1/2 bg-red-700 text-white py-2 rounded-lg font-bold text-sm">Hantar Laporan</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // -----------------------------------------------------------------
+    // 1. FIREBASE CONFIGURATION
+    // -----------------------------------------------------------------
+    const firebaseConfig = {
+      apiKey: "AIzaSyCs1CgbGUbfU8Jf4Vfo7dKAwWeq5aaIXa0",
+      authDomain: "myride-ukm.firebaseapp.com",
+      databaseURL: "https://myride-ukm-default-rtdb.asia-southeast1.firebasedatabase.app",
+      projectId: "myride-ukm",
+      storageBucket: "myride-ukm.firebasestorage.app",
+      messagingSenderId: "1061449285461",
+      appId: "1:1061449285461:web:1e59658f8ce8ccfe4df9dc",
+      measurementId: "G-XR8533MHRB"
+    };
+    firebase.initializeApp(firebaseConfig);
+    const auth = firebase.auth();
+    const db = firebase.firestore();
+
+    const GOOGLE_SHEET_WEBHOOK_URL = "YOUR_GOOGLE_APPS_SCRIPT_WEBAPP_URL"; 
+
+    // Driver State
+    let currentDriver = null;
+    let isOnline = false;
+    let isBusy = false; // Hanya TRUE jika ada tugasan SEGERA sedang berlangsung
+    let driverProfileData = null; 
+    
+    let incomingOrdersListener = null;
+    let pendingOrderListener = null; 
+    let activeJobsListener = null;
+    let watchedPendingOrderId = null;
+    
+    let activeJobs = []; // Untuk pesanan Segera / Aktif
+    let scheduledJobs = []; // Untuk pesanan Berjadual (Menunggu)
+    
+    let driverCancellingIds = new Set(); 
+    let tempReportOrderId = null;
+
+    let tempOrderId = null;
+    let tempOriginalPrice = 0;
+    let tempBookingType = 'now'; // Menyimpan type pesanan waktu click Accept
+
+    let driverLocation = { lat: 2.9289, lng: 101.7801 }; 
+
+    let totalIncomingOrders = 0;
+    let totalAcceptedOrders = 0;
+
+    // -----------------------------------------------------------------
+    // UI TOAST NOTIFICATION
+    // -----------------------------------------------------------------
+    function showToast(msg, type = 'success') {
+      const toast = document.getElementById('toastNotification');
+      const msgTxt = document.getElementById('toastMsg');
+      msgTxt.innerText = msg;
+      
+      toast.classList.remove('hidden', 'bg-emerald-500', 'text-gray-900', 'bg-red-500', 'text-white', 'bg-amber-500', 'text-gray-900');
+      
+      if (type === 'success') {
+        toast.classList.add('bg-emerald-500', 'text-gray-900');
+      } else if (type === 'error') {
+        toast.classList.add('bg-red-500', 'text-white');
+      } else if (type === 'warning') {
+        toast.classList.add('bg-amber-500', 'text-gray-900');
+      }
+
+      setTimeout(() => { toast.classList.add('hidden'); }, 3000);
+    }
+
+    // -----------------------------------------------------------------
+    // 2. AUTHENTICATION & DRIVER PROFILE 
+    // -----------------------------------------------------------------
+    function isAllowedUkmEmail(email) {
+      if (!email || typeof email !== "string") return false;
+      const normalized = email.trim().toLowerCase();
+      return normalized.endsWith("@siswa.ukm.edu.my") || normalized.endsWith("@ukm.my");
+    }
+
+    function googleLogin() {
+      const provider = new firebase.auth.GoogleAuthProvider();
+      provider.setCustomParameters({ prompt: "select_account" });
+      auth.signInWithPopup(provider)
+        .then(async (result) => {
+          if (!isAllowedUkmEmail(result.user.email)) {
+            await auth.signOut();
+            showToast("Akses ditolak! Hanya email @siswa.ukm.edu.my atau @ukm.my sahaja dibenarkan.", "error");
+          }
+        })
+        .catch(err => showToast("Ralat Log Masuk: " + err.message, "error"));
+    }
+
+    function googleLogout() {
+      auth.signOut().then(() => { location.reload(); });
+    }
+
+    auth.onAuthStateChanged(async (user) => {
+      if (user) {
+        if (!isAllowedUkmEmail(user.email)) {
+          currentDriver = null;
+          await auth.signOut();
+          showToast("Hanya email @siswa.ukm.edu.my atau @ukm.my sahaja boleh log masuk.", "error");
+          return;
+        }
+        currentDriver = user;
+        initDriverProfile();
+      }
+    });
+
+    async function initDriverProfile() {
+      document.getElementById('loginBtn').classList.add('hidden');
+      document.getElementById('statusToggleContainer').classList.remove('hidden');
+
+      const userRef = db.collection('users').doc(currentDriver.uid);
+      const doc = await userRef.get();
+
+      if (!doc.exists || !doc.data().carPlate || !doc.data().phone) {
+        document.getElementById('firstTimeDriverModal').classList.remove('hidden');
+      } else {
+        driverProfileData = doc.data();
+        totalIncomingOrders = driverProfileData.totalOrders || 0;
+        totalAcceptedOrders = driverProfileData.acceptedOrders || 0;
+        updateAcceptanceRateUI();
+        
+        listenForActiveJobs();
+      }
+    }
+
+    async function saveDriverProfile() {
+      const phone = document.getElementById('regPhone').value;
+      const model = document.getElementById('regCarModel').value;
+      const color = document.getElementById('regCarColor').value;
+      const plate = document.getElementById('regCarPlate').value.toUpperCase();
+      const maxPass = document.getElementById('regMaxPassengers').value;
+
+      if (!phone || !model || !color || !plate || !maxPass) return showToast("Sila lengkapkan semua maklumat!", "error");
+
+      const data = {
+        uid: currentDriver.uid,
+        name: currentDriver.displayName,
+        email: currentDriver.email,
+        phone: phone,
+        role: 'driver',
+        carModel: `${model} (${color})`,
+        carPlate: plate,
+        maxPassengers: parseInt(maxPass),
+        totalOrders: 0,
+        acceptedOrders: 0
+      };
+
+      await db.collection('users').doc(currentDriver.uid).set(data, { merge: true });
+      driverProfileData = data;
+      
+      document.getElementById('firstTimeDriverModal').classList.add('hidden');
+      showToast("Profil kenderaan berjaya disimpan!", "success");
+      updateAcceptanceRateUI();
+      listenForActiveJobs();
+    }
+
+    // -----------------------------------------------------------------
+    // 3. TOGGLE ONLINE / OFFLINE
+    // -----------------------------------------------------------------
+    function toggleOnlineStatus() {
+      isOnline = document.getElementById('driverStatusToggle').checked;
+      const label = document.getElementById('statusLabel');
+
+      if (isOnline) {
+        label.innerText = "ONLINE";
+        label.className = "text-xs font-bold text-emerald-400";
+        listenForOrders();
+      } else {
+        label.innerText = "OFFLINE";
+        label.className = "text-xs font-bold text-red-400";
+        if (incomingOrdersListener) incomingOrdersListener();
+        document.getElementById('incomingOrdersList').innerHTML = `
+          <div class="text-center py-8 text-gray-500 text-xs">Anda berada dalam mod OFFLINE.</div>
+        `;
+        document.getElementById('orderCountBadge').innerText = `0 Permintaan`;
+      }
+    }
+
+    // -----------------------------------------------------------------
+    // 4. PEMANTAUAN TUGASAN AKTIF & BERJADUAL
+    // -----------------------------------------------------------------
+    function listenForActiveJobs() {
+      if (activeJobsListener) activeJobsListener();
+
+      activeJobsListener = db.collection('orders')
+        .where('driverId', '==', currentDriver.uid)
+        .onSnapshot(snapshot => {
+          activeJobs = [];
+          scheduledJobs = [];
+          let hasImmediateJob = false;
+
+          snapshot.forEach(doc => {
+            const job = doc.data();
+            job.id = doc.id;
+
+            if (['ACCEPTED', 'ARRIVED', 'IN_PROGRESS'].includes(job.status)) {
+              activeJobs.push(job);
+              hasImmediateJob = true;
+            } else if (job.status === 'SCHEDULED_ACCEPTED') {
+              // Simpan dalam array berbeza untuk paparan senarai menunggu berjadual
+              scheduledJobs.push(job);
+            }
+          });
+
+          // Pemandu hanya SIBUK jika ada tugasan berstatus Segera (ACCEPTED/ARRIVED/IN_PROGRESS)
+          // Jika sekadar menunggu SCHEDULED_ACCEPTED, mereka boleh accept order lain
+          isBusy = hasImmediateJob;
+          
+          renderActiveJobsUI();
+          renderScheduledJobsUI();
+          
+          if (isOnline) {
+             listenForOrders(); 
+          }
+
+          // Alert pembatalan oleh pelanggan
+          snapshot.docChanges().forEach(change => {
+            if (change.type === "modified") {
+              const changedJob = change.doc.data();
+              if (changedJob.status === 'CANCELLED' && !driverCancellingIds.has(change.doc.id)) {
+                 document.getElementById('cancelAlertModal').classList.remove('hidden');
+              }
+            }
+          });
+        });
+    }
+
+    function renderActiveJobsUI() {
+      const container = document.getElementById('activeJobsContainer');
+      
+      if (activeJobs.length === 0) {
+        container.innerHTML = '';
+        return;
+      }
+
+      let html = '';
+      activeJobs.forEach(job => {
+        const avatarUrl = job.customerPhoto && job.customerPhoto.trim() !== '' 
+            ? job.customerPhoto 
+            : `https://ui-avatars.com/api/?name=${encodeURIComponent(job.customerName || 'Pelanggan')}&background=random`;
+
+        const showArrived = job.status === 'ACCEPTED' ? '' : 'hidden';
+        const showStart = job.status === 'ARRIVED' ? '' : 'hidden';
+        const showComplete = job.status === 'IN_PROGRESS' ? '' : 'hidden';
+
+        html += `
+          <div class="bg-gray-800 border-2 border-emerald-400 p-5 rounded-xl space-y-4 shadow-xl mb-4">
+            <div class="flex justify-between items-center border-b border-gray-700 pb-2">
+              <h2 class="font-bold text-emerald-400 text-sm flex items-center"><i class="fa-solid fa-bolt mr-1"></i> TUGASAN AKTIF (SEGERA)</h2>
+              <span class="bg-emerald-500 text-gray-900 text-xs px-2.5 py-0.5 rounded-full font-black">${job.status}</span>
+            </div>
+
+            <!-- Customer Info -->
+            <div class="flex items-center space-x-3 bg-gray-700/50 p-3 rounded-lg border border-gray-600">
+              <img src="${avatarUrl}" class="w-12 h-12 rounded-full border-2 border-gray-500 object-cover">
+              <div>
+                <h3 class="font-bold text-sm text-white">${job.customerName || 'Pelanggan'}</h3>
+                <p class="text-xs text-emerald-400 font-bold mt-0.5">
+                <i class="fa-solid fa-phone mr-1"></i> 
+                <a href="tel:${job.customerPhone || ''}" class="underline">${job.customerPhone || 'Tiada No. Telefon'}</a>
+                </p>
+                <p class="text-[10px] text-gray-400 mt-1"><i class="fa-solid fa-users mr-1"></i> <span>${job.passengerCount || 1}</span> Penumpang</p>
+                <p class="text-xs text-gray-400 italic mt-0.5">"${job.notes || 'Tiada pesanan khas'}"</p>
+              </div>
+            </div>
+
+            <!-- Route Info -->
+            <div class="space-y-1 text-xs text-gray-300 bg-gray-900/50 p-3 rounded border border-gray-700">
+              <p><strong class="text-emerald-400">Pick Up:</strong> <span>${job.pickupAddress || 'Tidak dinyatakan'}</span></p>
+              <p><strong class="text-rose-400">Drop Off:</strong> <span>${job.dropoffAddress || 'Tidak dinyatakan'}</span></p>
+              <p><strong class="text-amber-400">Bayaran Akhir:</strong> <span class="text-sm font-bold text-amber-400">RM ${Math.round(job.finalPrice || job.originalPrice || 0)}</span> (<span class="uppercase">${job.paymentMethod || 'TUNAI'}</span>)</p>
+            </div>
+
+            <!-- Action Buttons -->
+            <div class="space-y-2 pt-2">
+              <button onclick="openOpenStreetMapNavigation(${job.pickupLat}, ${job.pickupLng}, ${job.dropoffLat}, ${job.dropoffLng})" class="w-full bg-blue-600 text-white py-2.5 rounded-lg text-xs font-bold hover:bg-blue-500 transition">
+                <i class="fa-solid fa-map-location-dot mr-1"></i> Buka Peta Laluan
+              </button>
+
+              <button onclick="markArrived('${job.id}')" class="${showArrived} w-full bg-amber-500 text-gray-900 py-2.5 rounded-lg text-xs font-bold hover:bg-amber-400">
+                <i class="fa-solid fa-bullhorn mr-1"></i> Dah Sampai kat Tempat Pick Up
+              </button>
+
+              <button onclick="startTrip('${job.id}')" class="${showStart} w-full bg-emerald-600 text-white py-2.5 rounded-lg text-xs font-bold hover:bg-emerald-500">
+                <i class="fa-solid fa-play mr-1"></i> Mulakan Perjalanan
+              </button>
+
+              <button onclick="completeTrip('${job.id}')" class="${showComplete} w-full bg-indigo-600 text-white py-2.5 rounded-lg text-xs font-bold hover:bg-indigo-500">
+                <i class="fa-solid fa-check-double mr-1"></i> Selesai Perjalanan
+              </button>
+
+              <button onclick="openReportModal('${job.id}')" class="w-full bg-red-900/50 text-red-300 border border-red-700 py-2 rounded-lg text-xs font-bold hover:bg-red-900/80">
+                <i class="fa-solid fa-shield-cat mr-1"></i> Laporkan Fake / Scam Order
+              </button>
+            </div>
+          </div>
+        `;
+      });
+      container.innerHTML = html;
+    }
+
+    function renderScheduledJobsUI() {
+      const container = document.getElementById('scheduledJobsContainer');
+      
+      if (scheduledJobs.length === 0) {
+        container.classList.add('hidden');
+        container.innerHTML = '';
+        return;
+      }
+
+      container.classList.remove('hidden');
+      
+      let html = '<h3 class="font-bold text-white text-sm border-b border-gray-700 pb-2 mb-3"><i class="fa-solid fa-clock text-amber-400 mr-2"></i> Senarai Tempahan Berjadual Anda</h3>';
+      
+      scheduledJobs.forEach(job => {
+        html += `
+          <div class="bg-gray-700/60 border border-gray-600 p-4 rounded-xl space-y-3 relative overflow-hidden">
+            <div class="flex justify-between items-center border-b border-gray-600 pb-2">
+              <span class="bg-amber-500 text-gray-900 text-[10px] px-2.5 py-1 rounded-full font-black">JAM: ${job.scheduledTime || 'N/A'}</span>
+              <span class="text-[10px] text-gray-300 font-bold uppercase">${job.status}</span>
+            </div>
+            
+            <div class="pt-1">
+              <h4 class="font-bold text-sm text-white">${job.customerName || 'Pelanggan'}</h4>
+              <p class="text-xs text-emerald-400 font-bold mt-0.5">
+              <i class="fa-solid fa-phone mr-1"></i> 
+              <a href="tel:${job.customerPhone || ''}" class="underline">${job.customerPhone || 'Tiada No. Telefon'}</a>
+              </p>
+              <p class="text-xs text-gray-400 mt-1">📍 <strong>Pick Up:</strong> ${job.pickupAddress}</p>
+              <p class="text-xs text-gray-400 mt-1">📍 <strong>Pick Up:</strong> ${job.pickupAddress}</p>
+              <p class="text-xs text-gray-400">🏁 <strong>Drop Off:</strong> ${job.dropoffAddress}</p>
+              <p class="text-[11px] font-bold text-amber-400 mt-1">Tambang: RM ${Math.round(job.finalPrice || 0)}</p>
+            </div>
+
+            <button onclick="startScheduledJob('${job.id}')" class="w-full bg-emerald-600 hover:bg-emerald-500 text-white py-2.5 rounded-lg text-xs font-bold transition mt-2 shadow">
+              <i class="fa-solid fa-car-side mr-1"></i> Mula Bergerak Ke Pelanggan Sekarang
+            </button>
+          </div>
+        `;
+      });
+      
+      container.innerHTML = html;
+    }
+
+    async function startScheduledJob(orderId) {
+      if (isBusy) {
+        return showToast("Anda sedang dalam tugasan Segera. Sila selesaikan sebelum memulakan tugasan ini.", "error");
+      }
+      
+      // Tukar status kepada ACCEPTED. Ini akan memasukkan order ini ke dalam Active Jobs (Segera) dan trigger UI pelanggan.
+      await db.collection('orders').doc(orderId).update({ status: 'ACCEPTED' });
+      showToast("Tugasan berjadual telah diaktifkan menjadi tugasan segera!", "success");
+    }
+
+    // -----------------------------------------------------------------
+    // 5. PENGAGIHAN PESANAN MASUK
+    // -----------------------------------------------------------------
+    function listenForOrders() {
+      if (incomingOrdersListener) incomingOrdersListener();
+
+      incomingOrdersListener = db.collection('orders')
+        .where('status', '==', 'SEARCHING')
+        .onSnapshot(snapshot => {
+          const list = document.getElementById('incomingOrdersList');
+          
+          if (isBusy) {
+            list.innerHTML = `<div class="text-center py-8 text-emerald-400 text-xs font-bold">Anda sedang dalam tugasan SEGERA. Selesaikan tugasan segera dahulu.</div>`;
+            document.getElementById('orderCountBadge').innerText = `Sibuk (Segera)`;
+            return;
+          }
+
+          if (snapshot.empty) {
+            list.innerHTML = `<div class="text-center py-8 text-gray-500 text-xs">Tiada tempahan berdekatan buat masa ini.</div>`;
+            document.getElementById('orderCountBadge').innerText = `0 Permintaan`;
+            return;
+          }
+
+          let html = '';
+          let visibleOrders = 0;
+
+          snapshot.forEach(doc => {
+            const order = doc.data();
+            const orderId = doc.id;
+
+            if (order.rejectedBy && order.rejectedBy.includes(currentDriver.uid)) return;
+
+            const driverCapacity = driverProfileData.maxPassengers || 4;
+            const orderPassengers = order.passengerCount || 1;
+            if (orderPassengers > driverCapacity) return; 
+
+            const distToPickup = calculateDistance(driverLocation.lat, driverLocation.lng, order.pickupLat, order.pickupLng);
+
+            if (distToPickup <= 2.0 || order.expandedSearch === true) {
+              
+              if (order.pingedDriverId && order.pingedDriverId !== currentDriver.uid) return;
+
+              if (!order.pingedDriverId) {
+                  db.collection('orders').doc(orderId).update({
+                      pingedDriverId: currentDriver.uid
+                  }).catch(e => console.log("Gagal ping order:", e));
+                  return; 
+              }
+
+              watchPendingOrder(orderId);
+
+              visibleOrders++;
+              
+              const bType = order.bookingType || 'now';
+              const isScheduled = bType === 'scheduled';
+              
+              const timeDisplay = isScheduled
+                  ? `<span class="bg-amber-500 text-gray-900 px-2.5 py-0.5 rounded text-[10px] font-black">BERJADUAL: ${order.scheduledTime || 'N/A'}</span>` 
+                  : `<span class="bg-emerald-500 text-gray-900 px-2.5 py-0.5 rounded text-[10px] font-black">SEGERA</span>`;
+
+              html += `
+                <div class="bg-gray-700/60 p-4 rounded-xl border ${isScheduled ? 'border-amber-500/50' : 'border-gray-600'} space-y-3 shadow-md">
+                  <div class="flex justify-between items-start">
+                    <div>
+                      <span class="text-[10px] bg-indigo-900 text-indigo-200 px-2 py-0.5 rounded font-bold">${order.isOutUkm ? 'Luar UKM' : 'Dalam UKM'}</span>
+                      <h4 class="font-bold text-white text-sm mt-1">${order.customerName || 'Pelanggan'}</h4>
+                      <p class="text-[10px] text-gray-400"><i class="fa-solid fa-users"></i> ${orderPassengers} Penumpang</p>
+                    </div>
+                    <div class="text-right">
+                      <span class="text-[10px] text-gray-400 block">${(order.paymentMethod || 'TUNAI').toUpperCase()}</span>
+                      <span class="text-lg font-black text-amber-400">RM ${Math.round(order.originalPrice || 0)}</span>
+                    </div>
+                  </div>
+
+                  <div class="text-xs space-y-1 text-gray-300 border-t border-gray-600 pt-2 mt-2">
+                    <p class="mb-1">${timeDisplay}</p>
+                    <p class="mt-1">📍 <strong>Pick Up:</strong> ${order.pickupAddress || 'Tidak dinyatakan'}</p>
+                    <p>🏁 <strong>Drop Off:</strong> ${order.dropoffAddress || 'Tidak dinyatakan'}</p>
+                    ${order.notes ? `<p class="italic text-amber-200 bg-amber-900/30 p-1.5 rounded mt-1">💬 "${order.notes}"</p>` : ''}
+                  </div>
+
+                  <div class="grid grid-cols-2 gap-2 pt-2">
+                    <button onclick="rejectOrder('${orderId}')" class="bg-gray-600 hover:bg-gray-500 text-white py-2 rounded-lg text-xs font-bold shadow">Reject</button>
+                    <!-- Parse bookingType kepada modal -->
+                    <button onclick="openPriceActionModal('${orderId}', ${Math.round(order.originalPrice || 0)}, '${bType}')" class="${isScheduled ? 'bg-amber-400 hover:bg-amber-300' : 'bg-emerald-500 hover:bg-emerald-400'} text-gray-900 py-2 rounded-lg text-xs font-black shadow">${isScheduled ? 'Accept Berjadual' : 'Accept Segera'}</button>
+                  </div>
+                </div>
+              `;
+            }
+          });
+
+          document.getElementById('orderCountBadge').innerText = `${visibleOrders} Permintaan`;
+          list.innerHTML = html || `<div class="text-center py-8 text-gray-500 text-xs">Tiada tempahan baru.</div>`;
+        });
+    }
+
+    function watchPendingOrder(orderId) {
+        if (watchedPendingOrderId === orderId) return;
+        if (pendingOrderListener) pendingOrderListener();
+        watchedPendingOrderId = orderId;
+
+        pendingOrderListener = db.collection('orders').doc(orderId).onSnapshot(doc => {
+            if (doc.exists) {
+                const data = doc.data();
+
+                if (data.pingedDriverId !== currentDriver.uid && data.driverId !== currentDriver.uid) {
+                    if (pendingOrderListener) pendingOrderListener();
+                    watchedPendingOrderId = null;
+                    return; 
+                }
+
+                if (data.status === 'CANCELLED' && !driverCancellingIds.has(orderId)) {
+                    document.getElementById('cancelAlertModal').classList.remove('hidden');
+                    if (pendingOrderListener) pendingOrderListener();
+                    watchedPendingOrderId = null;
+                }
+            }
+        });
+    }
+
+    function calculateDistance(lat1, lon1, lat2, lon2) {
+      const R = 6371;
+      const dLat = (lat2-lat1) * Math.PI / 180;
+      const dLon = (lon2-lon1) * Math.PI / 180;
+      const a = Math.sin(dLat/2) * Math.sin(dLat/2) +
+                Math.cos(lat1 * Math.PI / 180) * Math.cos(lat2 * Math.PI / 180) *
+                Math.sin(dLon/2) * Math.sin(dLon/2);
+      return R * (2 * Math.atan2(Math.sqrt(a), Math.sqrt(1-a)));
+    }
+
+    // -----------------------------------------------------------------
+    // 6. MODAL HARGA & ACCEPT ORDER
+    // -----------------------------------------------------------------
+    function openPriceActionModal(orderId, origPrice, bookingType) {
+      tempOrderId = orderId;
+      tempOriginalPrice = origPrice;
+      tempBookingType = bookingType;
+
+      document.getElementById('modalOrigPrice').innerText = `RM ${origPrice}`;
+      document.getElementById('priceActionType').value = 'maintain';
+      togglePriceActionFields();
+      document.getElementById('priceActionModal').classList.remove('hidden');
+    }
+
+    function closePriceModal() {
+      document.getElementById('priceActionModal').classList.add('hidden');
+      tempOrderId = null; 
+    }
+
+    function togglePriceActionFields() {
+      const type = document.getElementById('priceActionType').value;
+      const decSec = document.getElementById('decreaseSection');
+      const incSec = document.getElementById('increaseSection');
+      
+      decSec.classList.add('hidden');
+      incSec.classList.add('hidden');
+      
+      if (type === 'decrease') decSec.classList.remove('hidden');
+      if (type === 'increase') incSec.classList.remove('hidden');
+    }
+
+    async function confirmAcceptOrder() {
+      if (!currentDriver || !tempOrderId) return;
+      
+      const type = document.getElementById('priceActionType').value;
+      let finalPriceToSet = tempOriginalPrice;
+
+      if (type === 'decrease') {
+        const val = parseInt(document.getElementById('decreaseAmount').value);
+        if (!val || val < 1) return showToast("Sila masukkan nilai tolak yang sah (Nombor bulat).", "error");
+        finalPriceToSet = tempOriginalPrice - val;
+        if (finalPriceToSet < 0) finalPriceToSet = 0;
+      } else if (type === 'increase') {
+        const val = parseInt(document.getElementById('increaseAmount').value);
+        if (!val || val < 1) return showToast("Sila masukkan nilai tambah yang sah (Nombor bulat).", "error");
+        finalPriceToSet = tempOriginalPrice + val;
+      }
+
+      finalPriceToSet = Math.round(finalPriceToSet);
+
+      // Logik status berbeza ikut type
+      const newStatus = tempBookingType === 'scheduled' ? 'SCHEDULED_ACCEPTED' : 'ACCEPTED';
+
+      const updateData = {
+        status: newStatus,
+        driverId: currentDriver.uid,
+        driverName: currentDriver.displayName,
+        driverPhone: driverProfileData.phone || '',
+        driverPhoto: currentDriver.photoURL,
+        driverCarModel: driverProfileData.carModel,
+        driverCarPlate: driverProfileData.carPlate,
+        finalPrice: finalPriceToSet
+      };
+
+      if (type === 'increase') {
+        updateData.priceIncreaseReason = document.getElementById('increaseReason').value;
+      }
+
+      try {
+        await db.collection('orders').doc(tempOrderId).update(updateData);
+        
+        totalIncomingOrders++;
+        totalAcceptedOrders++;
+        updateDriverStatsInDB();
+
+        closePriceModal(); 
+        
+        if (newStatus === 'SCHEDULED_ACCEPTED') {
+          showToast("Pesanan berjadual disimpan dalam senarai menunggu.", "success");
+        } else {
+          showToast("Pesanan segera diambil!", "success");
+        }
+      } catch (e) {
+        showToast("Ralat, pesanan mungkin telah diambil.", "error");
+        closePriceModal();
+      }
+    }
+
+    async function rejectOrder(orderId) {
+      await db.collection('orders').doc(orderId).update({
+        rejectedBy: firebase.firestore.FieldValue.arrayUnion(currentDriver.uid),
+        pingedDriverId: null 
+      });
+      totalIncomingOrders++;
+      updateDriverStatsInDB();
+    }
+
+    function updateDriverStatsInDB() {
+      if (!currentDriver) return;
+      db.collection('users').doc(currentDriver.uid).update({
+        totalOrders: totalIncomingOrders,
+        acceptedOrders: totalAcceptedOrders
+      });
+      updateAcceptanceRateUI();
+    }
+
+    function updateAcceptanceRateUI() {
+      const rate = totalIncomingOrders === 0 ? 100 : Math.round((totalAcceptedOrders / totalIncomingOrders) * 100);
+      document.getElementById('acceptanceRateTxt').innerText = `${rate}%`;
+    }
+
+    // -----------------------------------------------------------------
+    // 7. TINDAKAN PADA TUGASAN AKTIF
+    // -----------------------------------------------------------------
+    function acknowledgeCustomerCancel() {
+        document.getElementById('cancelAlertModal').classList.add('hidden');
+        closePriceModal(); 
+    }
+
+    function openOpenStreetMapNavigation(pickLat, pickLng, dropLat, dropLng) {
+      const url = `https://www.google.com/maps/dir/?api=1&origin=${pickLat},${pickLng}&destination=${dropLat},${dropLng}&travelmode=driving`;
+      window.open(url, '_blank');
+    }
+
+    async function markArrived(orderId) {
+      await db.collection('orders').doc(orderId).update({
+        status: 'ARRIVED',
+        arrivedAt: firebase.firestore.FieldValue.serverTimestamp()
+      });
+      showToast("Telah maklumkan pelanggan bahawa anda sampai.", "success");
+    }
+
+    async function startTrip(orderId) {
+      await db.collection('orders').doc(orderId).update({ status: 'IN_PROGRESS' });
+      showToast("Perjalanan bermula.", "warning");
+    }
+
+    async function completeTrip(orderId) {
+      const doc = await db.collection('orders').doc(orderId).get();
+      await db.collection('orders').doc(orderId).update({ status: 'COMPLETED' });
+      
+      showToast("Selesai! Terima Kasih.", "success");
+      syncToGoogleSheet(doc.data(), 'COMPLETED');
+    }
+
+    function openReportModal(orderId) {
+        tempReportOrderId = orderId;
+        document.getElementById('reportReason').value = '';
+        document.getElementById('reportModal').classList.remove('hidden');
+    }
+    
+    function closeReportModal() {
+        document.getElementById('reportModal').classList.add('hidden');
+        tempReportOrderId = null;
+    }
+
+    async function submitReportOrder() {
+      if (!tempReportOrderId) return;
+      const reason = document.getElementById('reportReason').value;
+      if (!reason) return showToast("Sila masukkan sebab laporan.", "error");
+
+      driverCancellingIds.add(tempReportOrderId); 
+      const doc = await db.collection('orders').doc(tempReportOrderId).get();
+      await db.collection('orders').doc(tempReportOrderId).update({ status: 'CANCELLED', cancelReason: reason });
+      
+      showToast("Laporan telah dihantar. Pesanan ditamatkan.", "success");
+      syncToGoogleSheet(doc.data(), `SCAM REPORT: ${reason}`);
+      
+      closeReportModal();
+    }
+
+    function syncToGoogleSheet(orderData, forceStatus = null) {
+      if (GOOGLE_SHEET_WEBHOOK_URL === "YOUR_GOOGLE_APPS_SCRIPT_WEBAPP_URL") return;
+
+      const payload = {
+        date: new Date().toLocaleString(),
+        driverName: currentDriver.displayName,
+        carPlate: driverProfileData.carPlate,
+        customerName: orderData.customerName,
+        pickup: orderData.pickupAddress,
+        dropoff: orderData.dropoffAddress,
+        status: forceStatus || orderData.status,
+        price: Math.round(orderData.finalPrice),
+      };
+
+      fetch(GOOGLE_SHEET_WEBHOOK_URL, {
+        method: 'POST',
+        mode: 'no-cors',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload)
+      }).catch(err => console.log("Gagal sync ke Google Sheets:", err));
+    }
+  </script>
+</body>
+</html>>
