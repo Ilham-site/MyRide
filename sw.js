@@ -1,10 +1,12 @@
-const CACHE_NAME = "myride-shell-v1";
+const CACHE_NAME = "myride-shell-v2";
 const ASSETS_TO_CACHE = [
   "/",
   "/index.html",
   "/user.html",
   "/driver.html",
-  "/manifest.json"
+  "/manifest.json",
+  "/icon-192.png",
+  "/icon-512.png"
 ];
 
 self.addEventListener("install", (event) => {
