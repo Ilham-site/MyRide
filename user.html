@@ -19,16 +19,13 @@
   <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-auth-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore-compat.js"></script>
+  <!-- [CHATBOX] Firebase Realtime Database -->
+  <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-database-compat.js"></script>
 
   <style>
     #map { height: 320px; width: 100%; border-radius: 0.75rem; z-index: 1; }
   </style>
-
-  <meta name="theme-color" content="#4f46e5">
-  <link rel="manifest" href="manifest.json">
-  <link rel="apple-touch-icon" href="icon-192.png">
 </head>
-  
 <body class="bg-gray-100 text-gray-800 font-sans pb-12">
 
   <!-- Navigation Bar -->
@@ -49,6 +46,17 @@
 
   <!-- Main Container -->
   <div class="max-w-2xl mx-auto p-4 space-y-4">
+
+    <!-- Status Bilangan Driver Online -->
+    <div class="bg-white px-4 py-2.5 rounded-xl shadow flex items-center justify-between border border-indigo-100">
+      <div class="flex items-center space-x-2">
+        <span id="onlineDriverDot" class="w-2.5 h-2.5 rounded-full bg-gray-400"></span>
+        <span class="text-xs font-bold text-gray-700">Pemandu Tersedia Sekarang</span>
+      </div>
+      <span id="onlineDriverCountTxt" class="text-xs font-extrabold px-2.5 py-1 rounded-full bg-gray-100 text-gray-600">
+        Menyemak...
+      </span>
+    </div>
 
     <!-- Section Map -->
     <div class="bg-white p-3 rounded-xl shadow">
@@ -84,7 +92,6 @@
               Cari
             </button>
           </div>
-          <!-- Dropdown Cadangan Lokasi Pick Up -->
           <div id="pickupSuggestions" class="hidden absolute left-0 right-0 bg-white border border-gray-200 rounded-lg shadow-xl mt-1 max-h-60 overflow-y-auto z-40 divide-y divide-gray-100"></div>
           <span id="pickupBadge" class="text-[10px] text-rose-500 mt-1 block">Taip nama lokasi, pilih dari senarai, guna GPS, atau klik peta...</span>
         </div>
@@ -98,7 +105,6 @@
               Cari
             </button>
           </div>
-          <!-- Dropdown Cadangan Lokasi Drop Off -->
           <div id="dropoffSuggestions" class="hidden absolute left-0 right-0 bg-white border border-gray-200 rounded-lg shadow-xl mt-1 max-h-60 overflow-y-auto z-40 divide-y divide-gray-100"></div>
           <span id="dropoffBadge" class="text-[10px] text-rose-500 mt-1 block">Taip nama lokasi, pilih dari senarai, atau klik peta...</span>
         </div>
@@ -143,7 +149,7 @@
         <input type="time" id="scheduledTime" class="w-full p-2 border rounded-lg text-sm">
       </div>
 
-      <!-- Female Driver Preference (Hanya Dipaparkan Untuk Pengguna Perempuan) -->
+      <!-- Female Driver Preference -->
       <div id="femaleDriverPreferenceBox" class="hidden bg-pink-50 border border-pink-200 p-3 rounded-xl">
         <label class="flex items-start space-x-2.5 cursor-pointer select-none">
           <input type="checkbox" id="preferFemaleDriver" class="mt-0.5 w-4 h-4 accent-pink-600 rounded">
@@ -204,11 +210,39 @@
           <p class="text-xs text-gray-600 mt-1"><i class="fa-solid fa-car text-indigo-500 mr-1"></i> <span id="driverCarModel" class="font-semibold">Model Kereta</span></p>
           <p class="text-xs text-gray-600"><i class="fa-solid fa-id-card text-indigo-500 mr-1"></i> Plat: <span id="driverCarPlate" class="font-bold text-gray-800 bg-yellow-300 px-1 rounded">PLAT 123</span></p>
           <p class="text-xs text-gray-600 mt-1">
-          <i class="fa-solid fa-phone text-emerald-600 mr-1"></i> 
-          <a id="driverPhoneLink" href="#" class="font-bold text-indigo-600 underline">-</a>
+            <i class="fa-solid fa-phone text-emerald-600 mr-1"></i> 
+            <a id="driverPhoneLink" href="#" class="font-bold text-indigo-600 underline">-</a>
           </p>
         </div>
       </div>
+
+      <!-- ================= [CHATBOX USER MULA] ================= -->
+      <div id="userChatBox" class="hidden border border-indigo-200 rounded-xl overflow-hidden bg-white shadow-sm">
+        <div class="bg-indigo-600 text-white px-3 py-2 flex justify-between items-center">
+          <span class="text-xs font-bold"><i class="fa-solid fa-comments mr-1.5"></i> Chat Dengan Pemandu</span>
+          <span id="chatCleanupNotice" class="hidden text-[10px] bg-indigo-800 px-2 py-0.5 rounded-full">Auto-padam 5 minit</span>
+        </div>
+
+        <!-- Senarai Mesej -->
+        <div id="chatMessages" class="h-48 overflow-y-auto p-3 space-y-2 bg-gray-50 text-xs">
+          <p class="text-center text-gray-400 text-[11px] italic">Tiada mesej lagi...</p>
+        </div>
+
+        <!-- Input Mesej -->
+        <div class="p-2 bg-white border-t border-gray-200">
+          <div class="flex space-x-2">
+            <input type="text" id="chatInput" maxlength="300" oninput="updateChatCounter()" onkeypress="if(event.key==='Enter') sendChatMessage()" class="w-full p-2 border rounded-lg text-xs focus:ring-2 focus:ring-indigo-500 outline-none" placeholder="Tulis mesej kepada pemandu...">
+            <button type="button" onclick="sendChatMessage()" class="bg-indigo-600 text-white px-3.5 py-2 rounded-lg text-xs font-bold hover:bg-indigo-700 transition shrink-0">
+              <i class="fa-solid fa-paper-plane"></i>
+            </button>
+          </div>
+          <div class="flex justify-between items-center mt-1 px-1">
+            <span class="text-[10px] text-gray-400">Chat akan dipadam 5 minit selepas trip selesai</span>
+            <span id="chatCharCount" class="text-[10px] font-bold text-gray-500">0/300</span>
+          </div>
+        </div>
+      </div>
+      <!-- ================= [CHATBOX USER TAMAT] ================= -->
 
       <!-- Order Info Summary -->
       <div class="text-xs space-y-1 text-gray-600 bg-gray-50 p-3 rounded border border-gray-100">
@@ -250,7 +284,7 @@
         <label class="text-xs font-bold text-gray-700">Umur</label>
         <input type="number" id="regAge" class="w-full p-2 border rounded-lg bg-gray-50 mt-1" placeholder="Contoh: 21">
       </div>
-       <div>
+      <div>
         <label class="text-xs font-bold text-gray-700">Phone Number</label>
         <input type="tel" id="regPhone" class="w-full p-2 border rounded-lg bg-gray-50 mt-1" placeholder="Contoh: +601987654321">
       </div>
@@ -284,11 +318,102 @@
     const auth = firebase.auth();
     const db = firebase.firestore();
 
+    // ================= [CHATBOX RTDB LOGIC - USER MULA] =================
+    const rtdb = firebase.database();
+    let chatListenerRef = null;
+    let activeChatOrderId = null;
+
+    function updateChatCounter() {
+      const input = document.getElementById('chatInput');
+      document.getElementById('chatCharCount').innerText = `${input.value.length}/300`;
+    }
+
+    function startUserChat(orderId) {
+      if (activeChatOrderId === orderId) return;
+      stopUserChat();
+
+      activeChatOrderId = orderId;
+      document.getElementById('userChatBox').classList.remove('hidden');
+      document.getElementById('chatCleanupNotice').classList.add('hidden');
+
+      chatListenerRef = rtdb.ref(`chats/${orderId}/messages`);
+      chatListenerRef.on('value', (snapshot) => {
+        const box = document.getElementById('chatMessages');
+        const data = snapshot.val();
+
+        if (!data) {
+          box.innerHTML = `<p class="text-center text-gray-400 text-[11px] italic">Mulakan perbualan dengan pemandu...</p>`;
+          return;
+        }
+
+        let html = '';
+        Object.values(data).forEach(msg => {
+          const isMe = msg.senderRole === 'customer';
+          const timeStr = new Date(msg.timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+          html += `
+            <div class="flex ${isMe ? 'justify-end' : 'justify-start'}">
+              <div class="max-w-[80%] px-3 py-2 rounded-xl shadow-sm ${isMe ? 'bg-indigo-600 text-white rounded-br-none' : 'bg-white border border-gray-200 text-gray-800 rounded-bl-none'}">
+                <p class="break-words">${escapeHtmlChat(msg.text)}</p>
+                <span class="block text-[9px] mt-1 ${isMe ? 'text-indigo-200 text-right' : 'text-gray-400'}">${timeStr}</span>
+              </div>
+            </div>
+          `;
+        });
+
+        box.innerHTML = html;
+        box.scrollTop = box.scrollHeight;
+      });
+    }
+
+    function sendChatMessage() {
+      if (!activeChatOrderId || !currentUser) return;
+      const input = document.getElementById('chatInput');
+      const text = input.value.trim();
+
+      if (!text) return;
+      if (text.length > 300) return alert("Maksimum 300 aksara sahaja.");
+
+      rtdb.ref(`chats/${activeChatOrderId}/messages`).push({
+        senderId: currentUser.uid,
+        senderRole: 'customer',
+        text: text,
+        timestamp: Date.now()
+      });
+
+      input.value = '';
+      updateChatCounter();
+    }
+
+    function scheduleChatCleanup(orderId) {
+      if (!orderId) return;
+      document.getElementById('chatCleanupNotice').classList.remove('hidden');
+
+      rtdb.ref(`chats/${orderId}/meta`).set({ completedAt: Date.now() });
+
+      setTimeout(() => {
+        rtdb.ref(`chats/${orderId}`).remove();
+      }, 5 * 60 * 1000); // 5 minit
+    }
+
+    function stopUserChat() {
+      if (chatListenerRef) {
+        chatListenerRef.off();
+        chatListenerRef = null;
+      }
+      activeChatOrderId = null;
+      const box = document.getElementById('userChatBox');
+      if (box) box.classList.add('hidden');
+    }
+
+    function escapeHtmlChat(str) {
+      return String(str).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+    }
+    // ================= [CHATBOX RTDB LOGIC - USER TAMAT] =================
+
     const GOOGLE_SHEET_WEBHOOK_URL = "YOUR_GOOGLE_APPS_SCRIPT_WEBAPP_URL"; 
 
     // -----------------------------------------------------------------
-    // PRESET LOKASI: UKM, BANGI, KAJANG, SOUTHVILLE, SEPANG, TBS,
-    // ALAM SARI, BANDAR SERI PUTRA, UPM & LOKASI FAMOUS LAIN
+    // PRESET LOKASI
     // -----------------------------------------------------------------
 const PRESET_LOCATIONS = [
       // ==========================================
@@ -685,7 +810,7 @@ const PRESET_LOCATIONS = [
       { title: "Shaftsbury Square (Cyberjaya)", subtitle: "Cyberjaya, Selangor", lat: 2.9218, lng: 101.6625, keywords: "shaftsbury square cyberjaya" }
     ];
 
-    // -----------------------------------------------------------------
+// -----------------------------------------------------------------
     // STATE VARIABLES
     // -----------------------------------------------------------------
     let currentUser = null;
@@ -711,6 +836,8 @@ const PRESET_LOCATIONS = [
     // INIT LEAFLET MAP & AUTO LOGOUT
     // -----------------------------------------------------------------
     window.onload = function() {
+      listenOnlineDrivers(); // Aktifkan paparan bilangan driver online
+
       map = L.map('map').setView([UKM_CENTER.lat, UKM_CENTER.lng], 13);
       
       L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
@@ -748,6 +875,29 @@ const PRESET_LOCATIONS = [
         }
       }
     };
+
+    function listenOnlineDrivers() {
+      db.collection('users')
+        .where('role', '==', 'driver')
+        .where('isOnline', '==', true)
+        .onSnapshot(snapshot => {
+          const count = snapshot.size;
+          const dot = document.getElementById('onlineDriverDot');
+          const txt = document.getElementById('onlineDriverCountTxt');
+
+          if (count > 0) {
+            dot.className = "w-2.5 h-2.5 rounded-full bg-emerald-500 animate-pulse";
+            txt.className = "text-xs font-extrabold px-2.5 py-1 rounded-full bg-emerald-100 text-emerald-700";
+            txt.innerText = `${count} Driver Online`;
+          } else {
+            dot.className = "w-2.5 h-2.5 rounded-full bg-rose-500";
+            txt.className = "text-xs font-extrabold px-2.5 py-1 rounded-full bg-rose-100 text-rose-700";
+            txt.innerText = `Tiada Driver Online`;
+          }
+        }, err => {
+          console.error("Ralat kira driver online:", err);
+        });
+    }
 
     function setMapTapMode(mode) {
       activeTapMode = mode;
@@ -954,7 +1104,7 @@ const PRESET_LOCATIONS = [
     }
 
     // -----------------------------------------------------------------
-    // FORMULA KIRAAN TAMBANG & BUNDAR HARGA (TIADA SEN)
+    // FORMULA KIRAAN TAMBANG
     // -----------------------------------------------------------------
     function calculateDistance(lat1, lon1, lat2, lon2) {
       const R = 6371; 
@@ -1068,7 +1218,6 @@ const PRESET_LOCATIONS = [
       }
     });
 
-    // Papar kotak pilihan "Nak Driver Perempuan" jika user ialah Perempuan
     function updateFemalePreferenceVisibility() {
       const box = document.getElementById('femaleDriverPreferenceBox');
       const checkbox = document.getElementById('preferFemaleDriver');
@@ -1131,8 +1280,6 @@ const PRESET_LOCATIONS = [
       const distFromUKM = calculateDistance(UKM_CENTER.lat, UKM_CENTER.lng, dropoffCoords.lat, dropoffCoords.lng);
       const isOutUkm = distFromUKM > MAX_UKM_RADIUS_KM;
       const paxCount = parseInt(document.getElementById('passengerCount').value);
-
-      // Semak sama ada pengguna perempuan menanda pilihan driver perempuan
       const preferFemale = (currentUserGender === 'Perempuan') && document.getElementById('preferFemaleDriver').checked;
 
       const orderData = {
@@ -1231,6 +1378,7 @@ const PRESET_LOCATIONS = [
         badge.innerText = data.status === 'SCHEDULED_ACCEPTED' ? 'BERJADUAL DITERIMA' : data.status;
 
         if (data.status === 'SCHEDULED_ACCEPTED' || data.status === 'ACCEPTED') {
+          startUserChat(docId); // [CHATBOX] Aktifkan chatbox
           clearInterval(searchTimer);
           document.getElementById('searchTimerMsg').classList.add('hidden');
           document.getElementById('expandRangeBtn').classList.add('hidden');
@@ -1249,7 +1397,6 @@ const PRESET_LOCATIONS = [
             phoneEl.removeAttribute('href');
           }
           document.getElementById('reportDriverBtn').classList.remove('hidden');
-
           document.getElementById('summaryPrice').innerText = `${Math.ceil(data.finalPrice)}`;
 
           if (data.status === 'SCHEDULED_ACCEPTED') {
@@ -1267,14 +1414,18 @@ const PRESET_LOCATIONS = [
           }
 
         } else if (data.status === 'ARRIVED') {
+          startUserChat(docId); // [CHATBOX] Pastikan kekal aktif
           showUIMessage('<i class="fa-solid fa-bullhorn mr-2"></i> <strong>Pemandu telah tiba di lokasi anda!</strong> Sila bersedia.', 'warning');
         } else if (data.status === 'IN_PROGRESS') {
+          startUserChat(docId); // [CHATBOX] Pastikan kekal aktif
           showUIMessage('<i class="fa-solid fa-truck-fast mr-2"></i> Perjalanan sedang berlangsung...', 'info');
         } else if (data.status === 'COMPLETED') {
+          scheduleChatCleanup(docId); // [CHATBOX] Auto-padam selepas 5 minit
           showUIMessage('<i class="fa-solid fa-flag-checkered mr-2"></i> Perjalanan selesai! Terima kasih menggunakan MyRide.', 'success');
           syncToGoogleSheet(data);
           setTimeout(() => { resetOrderUI(); }, 4000);
         } else if (data.status === 'CANCELLED') {
+          scheduleChatCleanup(docId); // [CHATBOX] Auto-padam selepas 5 minit
           showUIMessage('<i class="fa-solid fa-ban mr-2"></i> Pesanan dibatalkan.', 'error');
           syncToGoogleSheet(data);
           setTimeout(() => { resetOrderUI(); }, 4000);
@@ -1300,6 +1451,7 @@ const PRESET_LOCATIONS = [
     }
 
     function resetOrderUI() {
+      stopUserChat(); // [CHATBOX] Tutup dan reset chatbox
       if (orderListener) orderListener();
       currentOrderDocId = null;
       
@@ -1348,12 +1500,6 @@ const PRESET_LOCATIONS = [
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(payload)
       }).catch(err => console.log("Gagal sync ke Google Sheets:", err));
-    }
-    
-    if ("serviceWorker" in navigator) {
-      window.addEventListener("load", () => {
-      navigator.serviceWorker.register("sw.js").catch(err => console.log("SW gagal:", err));
-      });
     }
   </script>
 </body>
